@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>鲜切水果 · 可玩版 v11</title>
+<title>鲜切水果 · 可玩版 v12</title>
 <style>
 html,body{margin:0;height:100%;background:#07090c;color:#ffe27a;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;overflow:hidden}
 .ld{font-size:22px;font-weight:800;letter-spacing:2px}
@@ -24,19 +24,35 @@ html,body{margin:0;height:100%;background:#07090c;color:#ffe27a;font-family:"Mic
 (async function(){
   try{
     if(!('DecompressionStream' in window)) throw new Error('DecompressionStream unsupported');
-    const parts=await Promise.all([0,1,2,3,4,5,6,7].map(function(i){
-      return fetch('p'+i+'.txt').then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); });
-    }));
-    const b64=parts.join('').replace(/\s+/g,'');
-    const bin=atob(b64);
-    const u8=new Uint8Array(bin.length);
-    for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
-    const text=await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    function fetchParts(prefix, n){
+      return Promise.all(Array.from({length:n},function(_,i){
+        return fetch(prefix+i+'.txt?v=12',{cache:'no-store'}).then(function(r){
+          if(!r.ok) throw new Error('HTTP '+r.status+' '+prefix+i);
+          return r.text();
+        });
+      })).then(function(arr){ return arr.join('').replace(/\s+/g,''); });
+    }
+    async function gunzipB64(b64){
+      var bin=atob(b64), u8=new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
+      return await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    }
+    var oldText=await gunzipB64(await fetchParts('p',8));
+    var patch=JSON.parse(await gunzipB64(await fetchParts('q',14)));
+    var lines=oldText.split('\n'), out=[], pos=0;
+    for(var k=0;k<patch.o.length;k++){
+      var op=patch.o[k], start=op[0], del=op[1], ins=op[2];
+      while(pos<start) out.push(lines[pos++]);
+      pos+=del;
+      for(var j=0;j<ins.length;j++) out.push(ins[j]);
+    }
+    while(pos<lines.length) out.push(lines[pos++]);
+    var text=out.join('\n');
     document.open(); document.write(text); document.close();
   }catch(e){
     document.getElementById('ld').textContent='加载失败';
     document.getElementById('bar').style.display='none';
-    const err=document.getElementById('err');
+    var err=document.getElementById('err');
     err.style.display='block';
     err.textContent='当前环境无法加载游戏，请点右上角 ··· 选择「在浏览器打开」访问本页。('+(e&&e.message||e)+')';
   }
