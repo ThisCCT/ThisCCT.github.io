@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>鲜切水果 · 可玩版 v12</title>
+<title>鲜切水果 · 可玩版 v13</title>
 <style>
 html,body{margin:0;height:100%;background:#07090c;color:#ffe27a;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;overflow:hidden}
 .ld{font-size:22px;font-weight:800;letter-spacing:2px}
@@ -26,7 +26,7 @@ html,body{margin:0;height:100%;background:#07090c;color:#ffe27a;font-family:"Mic
     if(!('DecompressionStream' in window)) throw new Error('DecompressionStream unsupported');
     function fetchParts(prefix, n){
       return Promise.all(Array.from({length:n},function(_,i){
-        return fetch(prefix+i+'.txt?v=12',{cache:'no-store'}).then(function(r){
+        return fetch(prefix+i+'.txt?v=13',{cache:'no-store'}).then(function(r){
           if(!r.ok) throw new Error('HTTP '+r.status+' '+prefix+i);
           return r.text();
         });
@@ -37,17 +37,22 @@ html,body{margin:0;height:100%;background:#07090c;color:#ffe27a;font-family:"Mic
       for(var i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
       return await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     }
-    var oldText=await gunzipB64(await fetchParts('p',8));
-    var patch=JSON.parse(await gunzipB64(await fetchParts('q',14)));
-    var lines=oldText.split('\n'), out=[], pos=0;
-    for(var k=0;k<patch.o.length;k++){
-      var op=patch.o[k], start=op[0], del=op[1], ins=op[2];
-      while(pos<start) out.push(lines[pos++]);
-      pos+=del;
-      for(var j=0;j<ins.length;j++) out.push(ins[j]);
+    function applyPatch(text, patch){
+      var lines=text.split('\n'), out=[], pos=0;
+      for(var k=0;k<patch.o.length;k++){
+        var op=patch.o[k], start=op[0], del=op[1], ins=op[2];
+        while(pos<start) out.push(lines[pos++]);
+        pos+=del;
+        for(var j=0;j<ins.length;j++) out.push(ins[j]);
+      }
+      while(pos<lines.length) out.push(lines[pos++]);
+      return out.join('\n');
     }
-    while(pos<lines.length) out.push(lines[pos++]);
-    var text=out.join('\n');
+    var v11=await gunzipB64(await fetchParts('p',8));
+    var patchQ=JSON.parse(await gunzipB64(await fetchParts('q',14)));
+    var v12=applyPatch(v11, patchQ);
+    var patchR=JSON.parse(await gunzipB64(await fetchParts('r',3)));
+    var text=applyPatch(v12, patchR);
     document.open(); document.write(text); document.close();
   }catch(e){
     document.getElementById('ld').textContent='加载失败';
