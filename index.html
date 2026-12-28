@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>鲜切水果 · 可玩版 v11</title>
+<style>
+html,body{margin:0;height:100%;background:#07090c;color:#ffe27a;font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;overflow:hidden}
+.ld{font-size:22px;font-weight:800;letter-spacing:2px}
+.bar{width:190px;height:5px;background:#223241;border-radius:3px;overflow:hidden}
+.bar i{display:block;width:40%;height:100%;background:#ffc933;border-radius:3px;animation:mv 1s linear infinite}
+@keyframes mv{0%{transform:translateX(-110%)}100%{transform:translateX(360%)}}
+.err{display:none;max-width:82vw;text-align:center;font-size:15px;line-height:1.9;color:#c8d6e2}
+</style>
+</head>
+<body>
+<div class="ld" id="ld">鲜切水果 · 加载中…</div>
+<div class="bar" id="bar"><i></i></div>
+<div class="err" id="err"></div>
+<script>
+(async function(){
+  try{
+    if(!('DecompressionStream' in window)) throw new Error('DecompressionStream unsupported');
+    const parts=await Promise.all([0,1,2,3,4,5,6,7].map(function(i){
+      return fetch('p'+i+'.txt').then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); });
+    }));
+    const b64=parts.join('').replace(/\s+/g,'');
+    const bin=atob(b64);
+    const u8=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
+    const text=await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    document.open(); document.write(text); document.close();
+  }catch(e){
+    document.getElementById('ld').textContent='加载失败';
+    document.getElementById('bar').style.display='none';
+    const err=document.getElementById('err');
+    err.style.display='block';
+    err.textContent='当前环境无法加载游戏，请点右上角 ··· 选择「在浏览器打开」访问本页。('+(e&&e.message||e)+')';
+  }
+})();
+</script>
+</body>
+</html>
